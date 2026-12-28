@@ -221,21 +221,46 @@ bot.action(/^choice:(\d{4}-\d{2}-\d{2}):(\d+)$/, async (ctx) => {
   const dateKey = ctx.match[1];
   const idx = Number(ctx.match[2]);
   const data = await loadData();
-  const choice = data.days?.[dateKey]?.choices?.[idx];
+  const dayEntry = data.days?.[dateKey];
+  const choice = dayEntry?.choices?.[idx];
 
   await ctx.answerCbQuery();
   if (!choice) {
     return ctx.reply("Вариант не найден.");
   }
 
-  const responseText = choice.reply || "Выбор сделан!";
-  await sendRichMessage(
-    ctx.chat.id,
-    `👉 <b>${escapeHtml(choice.label || "Выбор")}:</b>\n${escapeHtml(
-      responseText,
-    )}`,
-    choice.image,
-  );
+  // Проверяем, есть ли у хотя бы одного варианта флаг correct
+  const hasCorrectFlag = Array.isArray(dayEntry.choices)
+    ? dayEntry.choices.some((item) => typeof item.correct === "boolean")
+    : false;
+
+  if (!hasCorrectFlag) {
+    const responseText = choice.reply || "Выбор сделан!";
+    return sendRichMessage(
+      ctx.chat.id,
+      `👉 <b>${escapeHtml(choice.label || "Выбор")}:</b>\n${escapeHtml(
+        responseText,
+      )}`,
+      choice.image,
+    );
+  }
+
+  if (choice.correct) {
+    const winText = choice.reply || "Верно! Отличный выбор.";
+    return sendRichMessage(
+      ctx.chat.id,
+      `✅ <b>${escapeHtml(choice.label)}:</b>\n${escapeHtml(winText)}`,
+      choice.image,
+    );
+  } else {
+    const wrongText =
+      choice.reply || "Пока не тот вариант — попробуй выбрать другую кнопку!";
+    return sendRichMessage(
+      ctx.chat.id,
+      `❌ <b>${escapeHtml(choice.label)}:</b>\n${escapeHtml(wrongText)}`,
+      choice.image,
+    );
+  }
 });
 
 bot.action(/^spoiler:(\d{4}-\d{2}-\d{2})$/, async (ctx) => {
